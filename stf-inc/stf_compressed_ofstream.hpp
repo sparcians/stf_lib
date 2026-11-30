@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <execution>
 #include <future>
 #include <iostream>
 
@@ -119,7 +120,7 @@ namespace stf {
                 const size_t num_bytes = size * num;
                 cur_chunk_buf_.fit(num_bytes);
                 const auto ptr = reinterpret_cast<const uint8_t*>(data);
-                std::copy(ptr, ptr + num_bytes, cur_chunk_buf_.get() + cur_chunk_buf_.end());
+                std::copy(std::execution::unseq, ptr, ptr + num_bytes, cur_chunk_buf_.get() + cur_chunk_buf_.end());
                 cur_chunk_buf_.advanceWritePtr(num_bytes);
                 pending_chunk_ = true;
                 incomplete_chunk_ = true; // Assume this isn't a marker record for now

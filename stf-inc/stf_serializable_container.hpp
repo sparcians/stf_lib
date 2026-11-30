@@ -12,6 +12,34 @@ namespace stf {
     class STFIFstream;
     class STFOFstream;
 
+    // Custom allocator that does not initialize elements
+    template <typename T>
+    class SerializableContainerAllocator : public std::allocator<T> {
+    public:
+        using value_type = T;
+
+        //T* allocate(size_t n) {
+        //    return static_cast<T*>(::operator new(n * sizeof(T)));
+        //}
+
+        //void deallocate(T* p, size_t n) noexcept {
+        //    ::operator delete(p, sizeof(T) * n);
+        //}
+
+        template <typename U, typename... Args>
+        void construct(U*, Args&&...) noexcept {}
+
+        //template <typename U>
+        //void destroy(U* p) noexcept {
+        //    p->~U();
+        //}
+
+        //bool operator==(const SerializableContainerAllocator& rhs)
+        //{
+        //    return this == &rhs;
+        //}
+    };
+
     /**
      * \class SerializableContainer
      *
@@ -51,6 +79,12 @@ namespace stf {
              */
             explicit SerializableContainer(ContainerT&& rhs) :
                 ContainerT(std::move(rhs))
+            {
+            }
+
+            template<typename ... Args>
+            explicit SerializableContainer(Args&&... args) :
+                ContainerT(std::forward<Args>(args)...)
             {
             }
 
@@ -149,8 +183,16 @@ namespace stf {
      * std::vector wrapped by SerializableContainer. Includes a convenient std::ostream operator.
      */
     template<typename T, typename SerializedSizeT>
-    class SerializableVector : public SerializableContainer<std::vector<T>, SerializedSizeT> {
+    class SerializableVector : public SerializableContainer<std::vector<T, SerializableContainerAllocator<T>>, SerializedSizeT> {
         private:
+            using AllocatorType = SerializableContainerAllocator<T>;
+
+        public:
+            using VectorType = std::vector<T, AllocatorType>;
+
+        private:
+            using ContainerType = SerializableContainer<VectorType, SerializedSizeT>;
+
             template<typename U = T>
             static inline std::enable_if_t<std::is_enum_v<U>>
             formatElement_(std::ostream& os, const T element) {
@@ -175,16 +217,30 @@ namespace stf {
             /**
              * Copy-constructs a SerializableVector from its underlying type
              */
-            explicit SerializableVector(const std::vector<T>& rhs) :
-                SerializableContainer<std::vector<T>, SerializedSizeT>(rhs)
+            template<typename Allocator>
+            explicit SerializableVector(const std::vector<T, Allocator>& rhs) requires (std::is_same_v<Allocator, AllocatorType>):
+                ContainerType(rhs)
+            {
+            }
+
+            template<typename Allocator>
+            explicit SerializableVector(const std::vector<T, Allocator>& rhs) requires (!std::is_same_v<Allocator, AllocatorType>):
+                ContainerType(rhs.begin(), rhs.end())
             {
             }
 
             /**
              * Move-constructs a SerializableVector from its underlying container type
              */
-            explicit SerializableVector(std::vector<T>&& rhs) :
-                SerializableContainer<std::vector<T>, SerializedSizeT>(std::forward<std::vector<T>>(rhs))
+            template<typename Allocator>
+            explicit SerializableVector(std::vector<T, Allocator>&& rhs) requires (std::is_same_v<Allocator, AllocatorType>):
+                ContainerType(std::forward<std::vector<T, Allocator>>(rhs))
+            {
+            }
+
+            template<typename Allocator>
+            explicit SerializableVector(std::vector<T, Allocator>&& rhs) requires (!std::is_same_v<Allocator, AllocatorType>):
+                ContainerType(rhs.begin(), rhs.end())
             {
             }
 
@@ -192,11 +248,11 @@ namespace stf {
              * Constructs a SerializableVector from an initializer list
              */
             explicit SerializableVector(std::initializer_list<T> rhs) :
-                SerializableContainer<std::vector<T>, SerializedSizeT>(std::vector<T>(rhs))
+                ContainerType(rhs)
             {
             }
 
-            using SerializableContainer<std::vector<T>, SerializedSizeT>::operator=;
+            using ContainerType::operator=;
 
             /**
              * Formats a SerializableVector to an std::ostream

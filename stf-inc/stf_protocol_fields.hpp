@@ -481,8 +481,9 @@ namespace stf {
             /**
              * Move-constructs a ProtocolVectorField from a vector of data values
              */
-            explicit ProtocolVectorField(std::vector<DataType>&& data) :
-                ParentType(VectorType(std::forward<std::vector<DataType>>(data)))
+            template<typename Allocator>
+            explicit ProtocolVectorField(std::vector<DataType, Allocator>&& data) :
+                ParentType(VectorType(std::forward<std::vector<DataType, Allocator>>(data)))
             {
             }
 

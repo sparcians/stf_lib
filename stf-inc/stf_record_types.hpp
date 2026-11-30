@@ -3,6 +3,8 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
+#include <execution>
 #include <locale>
 #include <memory>
 #include <ostream>
@@ -782,12 +784,12 @@ namespace stf {
              * \param page_size size of the page in bytes
              * \param ptes Raw PTEs that constitute the page walk needed to translate this address
              */
-            PageTableWalkRecord(const uint64_t va, const uint64_t index, const uint32_t page_size, std::vector<PTE> ptes) :
+            PageTableWalkRecord(const uint64_t va, const uint64_t index, const uint32_t page_size, const std::vector<PTE>& ptes) :
                 va_(va),
                 index_(index),
                 page_size_(page_size),
                 page_size_shift_(math_utils::constexpr_log::floor_log2(page_size)),
-                ptes_(std::move(ptes))
+                ptes_(ptes)
             {
             }
 
@@ -844,7 +846,7 @@ namespace stf {
             /**
              * Gets the PTEs in the table walk
              */
-            const std::vector<PTE>& getPTEs() const {
+            const decltype(ptes_)::VectorType& getPTEs() const {
                 return ptes_;
             }
 
@@ -1399,7 +1401,8 @@ namespace stf {
              * \typedef VectorType
              * Vector type used to store register data
              */
-            using VectorType = boost::container::small_vector<ValueType, 1>;
+            using VectorType = boost::container::small_vector<ValueType, 1, SerializableContainerAllocator<ValueType>>;
+            //using VectorType = std::vector<ValueType, SerializableContainerAllocator<ValueType>>;
 
         private:
             Registers::STF_REG reg_ = Registers::STF_REG::STF_REG_INVALID;         /**< operand register number */
@@ -1409,6 +1412,10 @@ namespace stf {
 
             inline size_t calcVectorLen_() const {
                 return calcVectorLen(vlen_);
+            }
+
+            inline bool verifyVLen_() const {
+                return std::has_single_bit(vlen_);
             }
 
         public:
@@ -1578,10 +1585,10 @@ namespace stf {
              * \param vlen Vlen to use
              */
             template<typename VlenType>
-            static inline size_t calcVectorLen(const VlenType vlen) {
+            static constexpr size_t calcVectorLen(const VlenType vlen) {
                 constexpr auto VECTOR_DATA_SIZE = byte_utils::bitSize<decltype(data_)::value_type>();
                 constexpr auto SHIFT_AMT = math_utils::constexpr_log::log2(VECTOR_DATA_SIZE);
-                return (static_cast<size_t>(vlen) + VECTOR_DATA_SIZE - 1) >> SHIFT_AMT;
+                return std::max(1U, vlen >> SHIFT_AMT);
             }
 
             /**
@@ -1638,7 +1645,7 @@ namespace stf {
             inline void setVectorData(const std::vector<ValueType>& data) {
                 stf_assert(isVector(), "Attempted to set vector data on a scalar register");
                 stf_assert(data_.size() == data.size(), "Invalid data size for vector register");
-                std::copy(data.begin(), data.end(), data_.begin());
+                std::copy(std::execution::unseq, data.begin(), data.end(), data_.begin());
             }
 
             /**
@@ -1657,16 +1664,10 @@ namespace stf {
              * \param writer STFOFstream to use
              */
             inline void pack_impl(STFOFstream& writer) const {
-                // Pack everything including the first data record
-                write_(writer,
-                       Registers::Codec::packRegNum(reg_),
-                       Registers::Codec::packRegMetadata(reg_, operand_type_),
-                       data_.front());
-
                 // If it's a vector record, pack the rest of the data
-                if(STF_EXPECT_FALSE(isVector())) {
+                if(isVector()) {
                     vlen_ = writer.getVLen();
-                    stf_assert(vlen_, "Attempted to write vector register without setting vlen first");
+                    stf_assert(verifyVLen_(), "Attempted to write vector register without setting vlen first");
                     const auto vector_len = calcVectorLen_();
                     stf_assert(vector_len == data_.size(),
                                "Vector register record length ("
@@ -1674,8 +1675,13 @@ namespace stf {
                                << ") does not match length required by vlen parameter ("
                                << vector_len
                                << ")");
-                    write_(writer, ConstVectorView(data_, 1));
                 }
+
+                // Pack everything including the first data record
+                write_(writer,
+                       Registers::Codec::packRegNum(reg_),
+                       Registers::Codec::packRegMetadata(reg_, operand_type_),
+                       data_);
             }
 
             /**
@@ -1687,19 +1693,21 @@ namespace stf {
                 // Unpack assuming it's a scalar register record
                 Registers::STF_REG_packed_int reg;
                 Registers::STF_REG_metadata_int reg_metadata;
-                read_(reader, reg, reg_metadata, data_.front());
+                //read_(reader, reg, reg_metadata, data_.front());
+                read_(reader, reg, reg_metadata);
                 Registers::Codec::decode(reg, reg_metadata, reg_, operand_type_);
 
                 // If it's actually a vector record, unpack the rest of the vector data
-                if(STF_EXPECT_FALSE(isVector())) {
+                if(isVector()) {
                     vlen_ = reader.getVLen();
-                    stf_assert(vlen_, "Attempted to read vector register without setting vlen first");
-                    data_.resize(calcVectorLen_());
-                    read_(reader, VectorView(data_, 1));
+                    stf_assert(verifyVLen_(), "Attempted to read vector register without setting vlen first");
                 }
                 else {
-                    data_.resize(1); // always resize the vector in case this record object is being reused
+                    vlen_ = 0;
                 }
+
+                data_.resize(calcVectorLen_()); // always resize the vector in case this record object is being reused
+                read_(reader, data_);
             }
 
             /**
@@ -1767,7 +1775,7 @@ namespace stf {
             inline void setVLen(const vlen_t vlen) const {
                 stf_assert(isVector(), "VLen should only be set on vector register records");
                 vlen_ = vlen;
-                stf_assert(vlen_, "VLen cannot be 0");
+                stf_assert(verifyVLen_(), "VLen must be a nonzero power of 2");
                 const auto expected_vector_len = calcVectorLen_();
                 stf_assert(data_.size() == expected_vector_len, "Vector data length mismatch: got " << data_.size() << ", expected " << expected_vector_len);
             }

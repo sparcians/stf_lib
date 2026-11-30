@@ -232,14 +232,15 @@ namespace stf {
              * \param num Number of elements to read
              */
             template<typename T>
-            inline size_t fread_multiple_(void* data, const size_t num) {
+            inline size_t fread_multiple_(void* const data, const size_t num) {
                 if(STF_EXPECT_FALSE(!checkIfReadIsPossible_())) {
                     return 0;
                 }
 
                 const auto ptr = reinterpret_cast<T*>(data);
                 const auto read_ptr = reinterpret_cast<T*>(out_buf_.get() + out_buf_.getReadPos());
-                std::copy(read_ptr, read_ptr + num, ptr);
+                assert(ptr + num <= read_ptr || read_ptr + num <= ptr);
+                std::copy(std::execution::unseq, read_ptr, read_ptr + num, ptr);
                 out_buf_.advanceReadPtr(num * sizeof(T));
                 successful_read_ = true;
 
@@ -259,7 +260,8 @@ namespace stf {
 
                 const auto ptr = reinterpret_cast<T*>(data);
                 const auto read_ptr = reinterpret_cast<T*>(out_buf_.get() + out_buf_.getReadPos());
-                std::copy(read_ptr, read_ptr + 1, ptr);
+                assert(ptr != read_ptr);
+                *ptr = *read_ptr;
                 out_buf_.advanceReadPtr(sizeof(T));
                 successful_read_ = true;
 

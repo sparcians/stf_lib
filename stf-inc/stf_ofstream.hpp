@@ -112,8 +112,8 @@ namespace stf {
              * Use SerializableVector to handle this automatically.
              * \param data Data to write
              */
-            template<typename T>
-            STFOFstream& operator<<(const std::vector<T>& data) {
+            template<typename T, typename Allocator>
+            STFOFstream& operator<<(const std::vector<T, Allocator>& data) {
                 writeFromPtr_(data.data(), data.size());
                 return *this;
             }
@@ -124,8 +124,8 @@ namespace stf {
              * Use SerializableVector to handle this automatically.
              * \param data Data to write
              */
-            template<typename T, size_t N>
-            STFOFstream& operator<<(const boost::container::small_vector<T, N>& data) {
+            template<typename T, size_t N, typename Allocator>
+            STFOFstream& operator<<(const boost::container::small_vector<T, N, Allocator>& data) {
                 writeFromPtr_(data.data(), data.size());
                 return *this;
             }

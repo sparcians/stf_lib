@@ -148,19 +148,17 @@ namespace stf {
              */
             template<typename T>
             inline void readIntoPtr_(T* data, const size_t size) {
-                switch(sizeof(T)) {
-                    case sizeof(uint16_t):
-                        fread_u16_(data, size);
-                        break;
-                    case sizeof(uint32_t):
-                        fread_u32_(data, size);
-                        break;
-                    case sizeof(uint64_t):
-                        fread_u64_(data, size);
-                        break;
-                    default:
-                        fread_(data, sizeof(T), size);
-                        break;
+                if constexpr(sizeof(T) == sizeof(uint16_t)) {
+                    fread_u16_(data, size);
+                }
+                else if constexpr(sizeof(T) == sizeof(uint32_t)) {
+                    fread_u32_(data, size);
+                }
+                else if constexpr(sizeof(T) == sizeof(uint64_t)) {
+                    fread_u64_(data, size);
+                }
+                else {
+                    fread_(data, sizeof(T), size);
                 }
             }
 
@@ -170,40 +168,34 @@ namespace stf {
              */
             template<typename T>
             inline void readIntoPtr_(T* data) {
-                switch(sizeof(T)) {
-                    case sizeof(uint8_t):
-                        fread_u8_(data);
-                        break;
-                    case sizeof(uint16_t):
-                        fread_u16_(data);
-                        break;
-                    case sizeof(uint32_t):
-                        fread_u32_(data);
-                        break;
-                    case sizeof(uint64_t):
-                        fread_u64_(data);
-                        break;
-                    default:
-                        // Check if T is an even multiple of a uint64_t
-                        if(sizeof(T) % sizeof(uint64_t) == 0) {
-                            fread_u64_(data, sizeof(T) / sizeof(uint64_t));
-                        }
+                if constexpr(sizeof(T) == sizeof(uint8_t)) {
+                    fread_u8_(data);
+                }
+                else if constexpr(sizeof(T) == sizeof(uint16_t)) {
+                    fread_u16_(data);
+                }
+                else if constexpr(sizeof(T) == sizeof(uint32_t)) {
+                    fread_u32_(data);
+                }
+                else if constexpr(sizeof(T) == sizeof(uint64_t)) {
+                    fread_u64_(data);
+                }
+                // Check if T is an even multiple of a uint64_t
+                else if constexpr(sizeof(T) % sizeof(uint64_t) == 0) {
+                    fread_u64_(data, sizeof(T) / sizeof(uint64_t));
+                }
+                // Check if T is an even multiple of a uint32_t
+                else if constexpr(sizeof(T) % sizeof(uint32_t) == 0) {
+                    fread_u32_(data, sizeof(T) / sizeof(uint32_t));
+                }
 
-                        // Check if T is an even multiple of a uint32_t
-                        else if(sizeof(T) % sizeof(uint32_t) == 0) {
-                            fread_u32_(data, sizeof(T) / sizeof(uint32_t));
-                        }
-
-                        // Check if T is an even multiple of a uint16_t
-                        else if(sizeof(T) % sizeof(uint16_t) == 0) {
-                            fread_u16_(data, sizeof(T) / sizeof(uint16_t));
-                        }
-
-                        // T is an unusual size, so just do a byte-by-byte copy
-                        else {
-                            readIntoPtr_(data, 1);
-                        }
-                        break;
+                // Check if T is an even multiple of a uint16_t
+                else if constexpr(sizeof(T) % sizeof(uint16_t) == 0) {
+                    fread_u16_(data, sizeof(T) / sizeof(uint16_t));
+                }
+                // T is an unusual size, so just do a byte-by-byte copy
+                else {
+                    readIntoPtr_(data, 1);
                 }
             }
 
@@ -283,8 +275,20 @@ namespace stf {
              * Use SerializableVector to handle this automatically.
              * \param data Vector is read into this variable
              */
-            template<typename T>
-            inline STFIFstream& operator>>(std::vector<T>& data) {
+            template<typename T, typename Allocator>
+            inline STFIFstream& operator>>(std::vector<T, Allocator>& data) {
+                readIntoPtr_(data.data(), data.size());
+                return *this;
+            }
+
+            /**
+             * Reads a boost::container::small_vector from an STFIFstream
+             * \attention The vector must already be sized to fit the incoming data!
+             * Use SerializableVector to handle this automatically.
+             * \param data Vector is read into this variable
+             */
+            template<typename T, size_t N, typename Allocator>
+            inline STFIFstream& operator>>(boost::container::small_vector<T, N, Allocator>& data) {
                 readIntoPtr_(data.data(), data.size());
                 return *this;
             }

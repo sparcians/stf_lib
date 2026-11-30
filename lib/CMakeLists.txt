@@ -52,7 +52,7 @@ elseif (CMAKE_BUILD_TYPE MATCHES "^[Ff]ast[Dd]ebug")
   set(NO_STF_LTO 1)
 else()
   target_link_options(stf PRIVATE -O3 -pipe)
-  target_compile_options(stf PRIVATE -O3 -pipe)
+  target_compile_options(stf PRIVATE -O3 -pipe -march=native)
 
   # Enable more aggressive inlining in Clang
   if (CMAKE_CXX_COMPILER_ID MATCHES "Clang")

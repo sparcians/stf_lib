@@ -2,6 +2,7 @@
 #define __STF_COMPRESSION_BUFFER_HPP__
 
 #include <cstdint>
+#include <execution>
 #include <memory>
 
 #include "stf_exception.hpp"
@@ -222,7 +223,7 @@ namespace stf {
                     try {
                         auto new_buf = new uint8_t[actual_size];
                         if(buf_ && buf_write_ptr_) {
-                            std::copy(buf_.get(), buf_.get() + buf_write_ptr_, new_buf);
+                            std::copy(std::execution::unseq, buf_.get(), buf_.get() + buf_write_ptr_, new_buf);
                         }
                         buf_.reset(new_buf);
                         buf_actual_size_ = actual_size;
@@ -294,7 +295,7 @@ namespace stf {
                 // Make sure we can fit the new data
                 fit(num_bytes);
                 // Write into the buffer so we can compress a whole record at a time
-                std::copy(u8_ptr, u8_ptr + num_bytes, buf_.get() + buf_write_ptr_);
+                std::copy(std::execution::unseq, u8_ptr, u8_ptr + num_bytes, buf_.get() + buf_write_ptr_);
                 buf_write_ptr_ += num_bytes;
             }
 
@@ -408,7 +409,7 @@ namespace stf {
                 stf_assert(buf_actual_size_ >= num_bytes,
                            "Attempted to write " << num_bytes << " into a pointer with size " << buf_actual_size_);
                 // Write into the buffer so we can compress a whole record at a time
-                std::copy(ptr, ptr + num_bytes, buf_ + buf_write_ptr_);
+                std::copy(std::execution::unseq, ptr, ptr + num_bytes, buf_ + buf_write_ptr_);
                 buf_write_ptr_ += num_bytes;
             }
     };
