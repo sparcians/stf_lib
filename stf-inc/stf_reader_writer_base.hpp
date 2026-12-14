@@ -85,29 +85,31 @@ namespace stf {
             static constexpr STF_FILE_TYPE guessFileType(const std::string_view filename) { // cppcheck-suppress passedByValue
                 constexpr std::string_view gz_ext = ".stf.gz";
                 constexpr std::string_view xz_ext = ".stf.xz";
-                constexpr std::string_view sh_ext = ".sh";
                 constexpr std::string_view zstf_ext = ".zstf";
                 constexpr std::string_view stf_ext = ".stf";
 
-                if(check_extension_(filename, zstf_ext)) {
+                if(filename.ends_with(zstf_ext)) {
                     return STF_FILE_TYPE::ZSTF;
+                }
+                if (filename.ends_with(stf_ext)) {
+                    return STF_FILE_TYPE::STF;
                 }
                 if (filename == "-") {
                     return STF_FILE_TYPE::STDIO;
                 }
-                if (check_extension_(filename, gz_ext)) {
+                if (filename.ends_with(gz_ext)) {
                     return STF_FILE_TYPE::STF_GZ;
                 }
-                if (check_extension_(filename, xz_ext)) {
+                if (filename.ends_with(xz_ext)) {
                     return STF_FILE_TYPE::STF_XZ;
                 }
-                if (check_extension_(filename, sh_ext)) {
+
+#ifdef ENABLE_STF_SCRIPT_EXECUTION
+                constexpr std::string_view sh_ext = ".sh";
+                if (filename.ends_with(sh_ext)) {
                     return STF_FILE_TYPE::STF_SH;
                 }
-                if (check_extension_(filename, stf_ext)) {
-                    return STF_FILE_TYPE::STF;
-                }
-
+#endif
                 return STF_FILE_TYPE::UNKNOWN;
             }
 
@@ -121,9 +123,11 @@ namespace stf {
                     case STF_FILE_TYPE::STF_XZ:
                         return true;
                     case STF_FILE_TYPE::STDIO:
-                    case STF_FILE_TYPE::STF_SH:
                     case STF_FILE_TYPE::STF:
                     case STF_FILE_TYPE::UNKNOWN:
+#ifdef ENABLE_STF_SCRIPT_EXECUTION
+                    case STF_FILE_TYPE::STF_SH:
+#endif
                         return false;
                 };
 

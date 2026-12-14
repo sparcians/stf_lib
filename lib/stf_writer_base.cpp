@@ -61,9 +61,11 @@ namespace stf {
             case STF_FILE_TYPE::UNKNOWN:
                 stf_throw("File " << filename << " has an unrecognized extension.");
                 break;
+#ifdef ENABLE_STF_SCRIPT_EXECUTION
             case STF_FILE_TYPE::STF_SH:
                 stf_throw(".sh format is not supported by STFWriterBase");
                 break;
+#endif
         };
 
         stf_assert(stream_ && *stream_, "[stf_writer] Failed to open " << filename << " errno: " << strerror(errno));

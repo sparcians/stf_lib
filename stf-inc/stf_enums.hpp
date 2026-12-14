@@ -18,7 +18,9 @@ namespace stf {
         ZSTF,
         STF_XZ,
         STF_GZ,
+#ifdef ENABLE_STF_SCRIPT_EXECUTION
         STF_SH,
+#endif
         STDIO
     };
 

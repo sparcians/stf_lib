@@ -50,15 +50,6 @@ namespace stf {
             STFFstream() = default;
 
             /**
-             * Checks whether the file extension matches the given extension
-             * \param filename filename to check
-             * \param ext extension to check for
-             */
-            static inline bool check_extension_(const std::string_view filename, const std::string_view ext) { // cppcheck-suppress passedByValue
-                return filename.rfind(ext) != std::string_view::npos;
-            }
-
-            /**
              * Popens the given command on the given filename, in read or write mode
              * \param cmd command to run
              * \param filename filename to run command with
