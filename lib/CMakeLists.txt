@@ -21,6 +21,11 @@ target_include_directories (stf SYSTEM PUBLIC ${Boost_INCLUDE_DIRS})
 
 target_compile_options(stf PRIVATE -Werror -fPIC -Wall -Wextra -pedantic -Wconversion -Wno-unused-parameter -Wno-unused-function -pipe)
 
+if(ENABLE_STF_SCRIPT_EXECUTION)
+    message("Enabling execution of .sh scripts as STF input. Use with caution!")
+    target_compile_definitions(stf PUBLIC ENABLE_STF_SCRIPT_EXECUTION)
+endif()
+
 if (CMAKE_CXX_COMPILER_ID MATCHES "Clang")
     target_compile_options(stf PUBLIC -Wno-gnu-zero-variadic-macro-arguments)
 

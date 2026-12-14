@@ -43,9 +43,11 @@ namespace stf {
             case STF_FILE_TYPE::STF_XZ:
                 initSimpleStreamAndOpenProcess_("xz -dc ", filename);
                 break;
+#ifdef ENABLE_STF_SCRIPT_EXECUTION
             case STF_FILE_TYPE::STF_SH:
                 initSimpleStreamAndOpenProcess_("sh ", filename);
                 break;
+#endif
             case STF_FILE_TYPE::UNKNOWN:
                 std::cerr << "File " << filename << " has an unrecognized extension. Attempting to open as a normal STF." << std::endl; // FALLTHRU
             case STF_FILE_TYPE::STDIO:
